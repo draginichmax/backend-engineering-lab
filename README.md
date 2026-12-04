@@ -4,7 +4,7 @@
 
 ## Запуск
 
-Потрібні Node.js 22+ і Docker Compose.
+Потрібні Node.js 22.13 або новіша версія в гілці 22.x, чи Node.js 24.11+, а також Docker Compose.
 
 ```sh
 npm ci
