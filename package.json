@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "lab": "npm run build && node dist/race-condition.js"
+    "lab": "npm run build && node dist/main.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -19,7 +19,7 @@
     "typeorm": "^1.1.4"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^22.20.7",
     "typescript": "~5.9.0"
   }
 }
