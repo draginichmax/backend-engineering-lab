@@ -2,9 +2,15 @@ import { randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
 import type { SavedOrder } from "../services/order.service";
 
-export async function withOrder(dataSource: DataSource, run: (id: string) => Promise<void>) {
+export async function withOrder(
+  dataSource: DataSource,
+  run: (id: string) => Promise<void>,
+) {
   const id = randomUUID();
-  await dataSource.query("INSERT INTO orders (id, amount, version) VALUES ($1, 100, 1)", [id]);
+  await dataSource.query(
+    "INSERT INTO orders (id, amount, version) VALUES ($1, 100, 1)",
+    [id],
+  );
   try {
     await run(id);
   } finally {

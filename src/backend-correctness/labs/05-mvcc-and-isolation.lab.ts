@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { DataSource, QueryRunner } from "typeorm";
 import { SAVE_ORDER_SQL, type SavedOrder } from "../services/order.service";
-import { withOrder } from "./order-fixtures";
+import { withOrder } from "../helpers/order-fixtures";
 
 type Isolation = "READ COMMITTED" | "REPEATABLE READ";
 type Snapshot = Pick<SavedOrder, "amount" | "version">;
@@ -13,7 +13,11 @@ export async function runIsolationLab(db: DataSource) {
   await checkReads(db, "REPEATABLE READ", 100);
 }
 
-async function checkReads(db: DataSource, isolation: Isolation, expectedAfterCommit: number) {
+async function checkReads(
+  db: DataSource,
+  isolation: Isolation,
+  expectedAfterCommit: number,
+) {
   await withSessions(db, async (id, a, b) => {
     await a.startTransaction("READ COMMITTED");
     await a.query("UPDATE orders SET amount = 200 WHERE id = $1", [id]);
@@ -24,12 +28,20 @@ async function checkReads(db: DataSource, isolation: Isolation, expectedAfterCom
     await a.commitTransaction();
 
     const afterCommit = await readAmount(b, id);
-    assert.equal(afterCommit, expectedAfterCommit, `B's second read at ${isolation}`);
+    assert.equal(
+      afterCommit,
+      expectedAfterCommit,
+      `B's second read at ${isolation}`,
+    );
     await b.commitTransaction();
 
     await beginReading(b, isolation);
     const newTransaction = await readAmount(b, id);
-    assert.equal(newTransaction, 200, "B's new transaction should see the committed amount");
+    assert.equal(
+      newTransaction,
+      200,
+      "B's new transaction should see the committed amount",
+    );
     await b.commitTransaction();
 
     console.log(
@@ -38,17 +50,28 @@ async function checkReads(db: DataSource, isolation: Isolation, expectedAfterCom
   });
 }
 
-export async function runWriteConflictScenario(db: DataSource, isolation: Isolation) {
+export async function runWriteConflictScenario(
+  db: DataSource,
+  isolation: Isolation,
+) {
   await withSessions(db, async (id, a, b) => {
     await beginReading(b, isolation);
     const [snapshot]: Snapshot[] = await b.query(selectSnapshot, [id]);
-    assert.deepEqual(snapshot, { amount: 100, version: 1 }, "B should read version 1");
+    assert.deepEqual(
+      snapshot,
+      { amount: 100, version: 1 },
+      "B should read version 1",
+    );
 
     await a.startTransaction("READ COMMITTED");
-    await a.query("UPDATE orders SET amount = 200, version = version + 1 WHERE id = $1", [id]);
+    await a.query(
+      "UPDATE orders SET amount = 200, version = version + 1 WHERE id = $1",
+      [id],
+    );
     await a.commitTransaction();
 
-    const save = () => b.query(SAVE_ORDER_SQL, [id, snapshot.version, 300], true);
+    const save = () =>
+      b.query(SAVE_ORDER_SQL, [id, snapshot.version, 300], true);
     if (isolation === "READ COMMITTED") {
       const result = await save();
       assert.equal(result.affected, 0, "Stale version should update zero rows");
@@ -62,7 +85,11 @@ export async function runWriteConflictScenario(db: DataSource, isolation: Isolat
     }
 
     const [stored]: Snapshot[] = await a.query(selectSnapshot, [id]);
-    assert.deepEqual(stored, { amount: 200, version: 2 }, "The order should retain A's update");
+    assert.deepEqual(
+      stored,
+      { amount: 200, version: 2 },
+      "The order should retain A's update",
+    );
   });
 }
 
@@ -72,7 +99,10 @@ async function beginReading(session: QueryRunner, isolation: Isolation) {
 }
 
 async function readAmount(session: QueryRunner, id: string) {
-  const [row]: { amount: number }[] = await session.query("SELECT amount FROM orders WHERE id = $1", [id]);
+  const [row]: { amount: number }[] = await session.query(
+    "SELECT amount FROM orders WHERE id = $1",
+    [id],
+  );
   return row?.amount;
 }
 
