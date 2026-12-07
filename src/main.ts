@@ -1,27 +1,18 @@
 import { NestFactory } from "@nestjs/core";
-import { DataSource } from "typeorm";
 import { AppModule } from "./app.module";
-import { runDeadlockLab } from "./backend-correctness/labs";
+import { NestNodeApplication, NodeAdapter } from "@nestjs/platform-node";
 
 async function main() {
-  const app = await NestFactory.createApplicationContext(AppModule, {
-    abortOnError: false,
-  });
-  try {
-    const dataSource = app.get(DataSource);
-    // await runRaceConditionLab(dataSource, app.get(WalletService));
-    // await runAtomicUpdatesLab(dataSource, app.get(WalletService));
-    // await runPessimisticLockingLab(dataSource, app.get(WalletService));
-    // await runOrderLab(dataSource, app.get(OrderService));
-    // await runIsolationLab(dataSource);
-    // await runWriteConflictScenario(dataSource, "READ COMMITTED");
-    // await runWriteConflictScenario(dataSource, "REPEATABLE READ");
-    // await runOrderRetryLab(dataSource);
-    // await runDoctorLab(dataSource)
-    await runDeadlockLab(dataSource);
-  } finally {
-    await app.close();
-  }
+  const app = await NestFactory.create<NestNodeApplication>(
+    AppModule,
+    new NodeAdapter(),
+    {
+      abortOnError: false,
+    },
+  );
+  const port = Number(process.env.PORT ?? 3000);
+  await app.listen(port);
+  console.log(`Server is running on ${await app.getUrl()}`);
 }
 
 main().catch((error: unknown) => {

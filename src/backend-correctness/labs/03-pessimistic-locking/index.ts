@@ -4,12 +4,12 @@ import {
   MAX_WALLET_BALANCE,
   type Wallet,
   type WalletService,
-} from "../services/wallet.service";
+} from "../../services/wallet.service";
 import {
   balanceOf,
   expectOneRejection,
   withWallets,
-} from "../helpers/wallet-fixtures";
+} from "../../helpers/wallet-fixtures";
 
 export async function runPessimisticLockingLab(
   db: DataSource,

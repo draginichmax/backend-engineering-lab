@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { DataSource, QueryRunner } from "typeorm";
-import { SAVE_ORDER_SQL, type SavedOrder } from "../services/order.service";
-import { withOrder } from "../helpers/order-fixtures";
+import { SAVE_ORDER_SQL, type SavedOrder } from "../../services/order.service";
+import { withOrder } from "../../helpers/order-fixtures";
 
 type Isolation = "READ COMMITTED" | "REPEATABLE READ";
 type Snapshot = Pick<SavedOrder, "amount" | "version">;

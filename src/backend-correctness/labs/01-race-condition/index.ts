@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import type { DataSource, FindOptionsWhere, Repository } from "typeorm";
-import { Wallet, WalletService } from "../services/wallet.service";
-import { balanceOf, withWallets } from "../helpers/wallet-fixtures";
+import { Wallet, WalletService } from "../../services/wallet.service";
+import { balanceOf, withWallets } from "../../helpers/wallet-fixtures";
 
 export async function runRaceConditionLab(
   db: DataSource,

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
-import type { OrderService, SavedOrder } from "../services/order.service";
-import { readOrder, withOrder } from "../helpers/order-fixtures";
+import type { OrderService, SavedOrder } from "../../services/order.service";
+import { readOrder, withOrder } from "../../helpers/order-fixtures";
 
 export async function runOrderLab(db: DataSource, service: OrderService) {
   await db.query(`CREATE TABLE IF NOT EXISTS orders (

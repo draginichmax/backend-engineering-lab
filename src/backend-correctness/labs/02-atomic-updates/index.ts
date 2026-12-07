@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import type { DataSource } from "typeorm";
-import type { WalletService } from "../services/wallet.service";
+import type { WalletService } from "../../services/wallet.service";
 import {
   balanceOf,
   expectOneRejection,
   withWallets,
-} from "../helpers/wallet-fixtures";
+} from "../../helpers/wallet-fixtures";
 
 export async function runAtomicUpdatesLab(
   db: DataSource,

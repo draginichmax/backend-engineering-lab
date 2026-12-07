@@ -5,8 +5,8 @@ import {
   SAVE_ORDER_SQL,
   type OrderIncreaseRead,
   type SavedOrder,
-} from "../services/order.service";
-import { readOrder, withOrder } from "../helpers/order-fixtures";
+} from "../../services/order.service";
+import { readOrder, withOrder } from "../../helpers/order-fixtures";
 
 export async function runOrderRetryLab(db: DataSource) {
   await withOrder(db, async (id) => {
