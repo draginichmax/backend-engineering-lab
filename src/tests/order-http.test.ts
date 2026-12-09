@@ -31,11 +31,11 @@ test(
       );
 
       try {
-        const migrationPath = resolve(
-          process.cwd(),
-          "src/migrations/1-create-platform-orders.table.sql",
-        );
-        await app.get(DataSource).query(await readFile(migrationPath, "utf8"));
+        const db = app.get(DataSource);
+        for (const file of ["1-create-platform-orders.table.sql", "2-create-outbox.table.sql", "4-add-outbox-traceparent.sql"]) {
+          const migrationPath = resolve(process.cwd(), "src/migrations", file);
+          await db.query(await readFile(migrationPath, "utf8"));
+        }
         await app.listen(0, "127.0.0.1");
         const baseUrl = await app.getUrl();
 

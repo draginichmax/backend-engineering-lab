@@ -30,9 +30,45 @@ test("Створення замовлення", { timeout: 120_000 }, async (t) 
       const entityKey = randomUUID();
       const key = randomUUID();
 
-      const migrationPath = resolve(process.cwd(), "src/migrations/1-create-platform-orders.table.sql");
-      const migrationSql = await readFile(migrationPath, "utf8");
-      await db.query(migrationSql);
+      for (const file of ["1-create-platform-orders.table.sql", "2-create-outbox.table.sql", "4-add-outbox-traceparent.sql"]) {
+        const migrationPath = resolve(process.cwd(), "src/migrations", file);
+        await db.query(await readFile(migrationPath, "utf8"));
+      }
+
+      const outboxEventsFor = (id: string) => db.query<{
+        id: string;
+        event_type: string;
+        payload: { orderId: string; amount: string };
+        created_at: Date;
+        published_at: Date | null;
+      }[]>(
+        `SELECT id, event_type, payload, created_at, published_at
+         FROM outbox WHERE order_id = $1`,
+        [id],
+      );
+
+      await t.test("An outbox insert failure rolls back confirmation", async () => {
+        const created = await service.createOrder(randomUUID(), "100.50");
+        await db.query("ALTER TABLE outbox ADD CONSTRAINT outbox_test_reject_insert CHECK (false)");
+        try {
+          await assert.rejects(
+            () => service.transitionOrder(created.id, "confirmed"),
+            (error) => {
+              assert.ok(error instanceof QueryFailedError);
+              assert.equal(error.driverError.code, "23514");
+              assert.equal(error.driverError.constraint, "outbox_test_reject_insert");
+              return true;
+            },
+          );
+
+          const stored = await db.getRepository(PlatformOrder).findOneByOrFail({ id: created.id });
+          assert.equal(stored.status, "pending");
+          assert.equal(stored.version, 1);
+          assert.deepEqual(await outboxEventsFor(created.id), []);
+        } finally {
+          await db.query("ALTER TABLE outbox DROP CONSTRAINT outbox_test_reject_insert");
+        }
+      });
 
       await t.test("The database rejects a zero order amount", async () => {
         const id = randomUUID();
@@ -244,8 +280,18 @@ test("Створення замовлення", { timeout: 120_000 }, async (t) 
         const confirmed = await service.transitionOrder(created.id, "confirmed");
         assert.deepEqual(confirmed, expected);
 
+        const events = await outboxEventsFor(created.id);
+        assert.equal(events.length, 1);
+        const [event] = events;
+        assert.ok(event.id);
+        assert.equal(event.event_type, "order.confirmed");
+        assert.deepEqual(event.payload, { orderId: created.id, amount: created.amount });
+        assert.ok(event.created_at instanceof Date);
+        assert.equal(event.published_at, null);
+
         const repeated = await service.transitionOrder(created.id, "confirmed");
         assert.deepEqual(repeated, expected);
+        assert.deepEqual(await outboxEventsFor(created.id), events);
 
         await assert.rejects(
           () => service.transitionOrder(created.id, "cancelled"),
@@ -286,6 +332,35 @@ test("Створення замовлення", { timeout: 120_000 }, async (t) 
         }
 
         console.log(`Concurrent transitions: ${stored.status} v${stored.version}, ${requestsPerTarget} fulfilled, ${requestsPerTarget} conflicts.`);
+      });
+
+      await t.test("20 concurrent confirmations create exactly one outbox event", async () => {
+        const order = await service.createOrder(randomUUID(), "100.50");
+        const attempts = await Promise.allSettled(
+          Array.from({ length: 20 }, () => service.transitionOrder(order.id, "confirmed")),
+        );
+        const expected = { ...order, status: "confirmed", version: 2 };
+        for (const attempt of attempts) {
+          if (attempt.status === "rejected") throw attempt.reason;
+          assert.deepEqual(attempt.value, expected);
+        }
+
+        const stored = await db.getRepository(PlatformOrder).findOneByOrFail({ id: order.id });
+        assert.deepEqual({ ...stored }, expected);
+        const events = await outboxEventsFor(order.id);
+        assert.equal(events.length, 1);
+        assert.equal(events[0].event_type, "order.confirmed");
+        assert.deepEqual(events[0].payload, { orderId: order.id, amount: order.amount });
+      });
+
+      await t.test("Cancelling a pending order creates no outbox event", async () => {
+        const order = await service.createOrder(randomUUID(), "100.50");
+        const cancelled = await service.transitionOrder(order.id, "cancelled");
+        const expected = { ...order, status: "cancelled", version: 2 };
+        assert.deepEqual(cancelled, expected);
+        const stored = await db.getRepository(PlatformOrder).findOneByOrFail({ id: order.id });
+        assert.deepEqual({ ...stored }, expected);
+        assert.deepEqual(await outboxEventsFor(order.id), []);
       });
     } finally {
       if (db.isInitialized) {

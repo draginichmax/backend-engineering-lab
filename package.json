@@ -7,16 +7,23 @@
   },
   "scripts": {
     "build": "tsc",
-    "lab": "npm run build && node dist/main.js",
-    "start": "nest start",
-    "start:dev": "nest start --watch",
-    "test": "npm run build && node --test dist/tests/order.test.js dist/tests/order-http.test.js"
+    "lab": "npm run start",
+    "start:api": "node --require ./dist/telemetry/preload.js dist/main.js",
+    "start:relay": "node --require ./dist/telemetry/preload.js dist/relay-main.js",
+    "start:worker": "node --require ./dist/telemetry/preload.js dist/worker-main.js",
+    "start": "npm run build && npm run start:api",
+    "start:dev": "nest start --watch --exec \"node --require ./dist/telemetry/preload.js\"",
+    "test": "npm run build && node --test dist/tests/order.test.js dist/tests/order-http.test.js dist/tests/outbox-relay.test.js dist/tests/order-document-handler.test.js dist/tests/bullmq-orders.test.js dist/tests/order-trace.test.js dist/tests/reconcile.test.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.0",
     "@nestjs/core": "^12.0.0",
     "@nestjs/platform-node": "^12.6.3",
     "@nestjs/typeorm": "^12.0.0",
+    "@opentelemetry/api": "1.9.0",
+    "@opentelemetry/core": "2.12.1",
+    "@opentelemetry/sdk-node": "0.223.2",
+    "bullmq": "^5.81.6",
     "pg": "^8.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
@@ -25,6 +32,7 @@
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.2",
     "@types/node": "^22.20.7",
+    "testcontainers": "^12.2.2",
     "typescript": "^6.0.0"
   }
 }
